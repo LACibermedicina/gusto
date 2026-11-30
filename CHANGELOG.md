@@ -6,6 +6,30 @@ Fluxo: toda mudança entra pela branch `teste` (https://gusto.m3d.pro/teste/) e 
 ## [Não lançado]
 Próxima iteração (sugestão, ver `docs/ARQUITETURA.md` §8): ligar a interface base à API (login único), testes de integração com PostGIS no CI, TURN em produção.
 
+## [0.10.0-alpha] — 2026-11-29
+### Adicionado
+- **Perfil alimentar na entrada do site.** Na primeira visita, um painel acima das receitas pergunta "Como você come?". As opções são: como de tudo, vegetariano, vegano, sem lactose, sem glúten, fitness, diabético, hipertenso e alergias (lista de alergênicos da ANVISA, RDC 26/2015).
+  - Não é modal: as receitas continuam visíveis e navegáveis logo abaixo, e "Ver todas as receitas" pula a escolha.
+  - Acessível: checkboxes reais estilizados como chips, foco no título ao abrir e devolvido ao fechar, Esc fecha, foco visível, alto contraste e movimento reduzido respeitados.
+  - Depois da escolha fica um chip discreto 🥗 na barra (antes e depois do login) para mudar a qualquer momento.
+- **Receitas marcadas pelo perfil.** Cada ficha é classificada automaticamente pelos ingredientes (`public/os/dieta.js`, o mesmo módulo no servidor e no navegador). O que aparece:
+  - selo ✓ combina, ! atenção ou ✕ contém em cada card;
+  - ordenação com o que combina primeiro;
+  - resumo "n de N combinam" e opção "mostrar só as que combinam" (desligada por padrão, para não perder navegação);
+  - na ficha, um quadro com os ingredientes envolvidos e dicas de adaptação.
+- **Nuances tratadas:**
+  - manteiga clarificada e queijos curados aparecem como "lactose muito baixa";
+  - queijos de tradição com coalho animal aparecem para vegetarianos;
+  - caldo sem origem aparece como "talvez carne";
+  - shoyu e aveia aparecem como "pode conter glúten";
+  - leites vegetais e farinhas sem glúten são exceções;
+  - os perfis de saúde (diabético, hipertenso, fitness) não excluem receitas: mostram atenção com os itens e dicas.
+- **LGPD:** o perfil fica só no navegador. Guardar na conta exige consentimento específico (pode ser dado de saúde, art. 11). Entra na exportação e é apagado com a conta. Migração `010_perfil_alimentar.sql`.
+- Aviso permanente: triagem automática, confira rótulos; não substitui nutricionista ou médico.
+
+### Corrigido
+- Cabeçalho público no celular: o acesso, o chip de perfil e as bandeiras não se sobrepõem mais.
+
 ## [0.9.1-alpha] — 2026-11-22
 ### Corrigido
 - **Criar conta** devolvia "Muitas tentativas" logo na primeira tentativa: a checagem de usuário disponível (que roda enquanto se digita) e o cadastro dividiam o mesmo limite de 10 pedidos a cada 15 min por IP. Agora os limites são separados:

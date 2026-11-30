@@ -1,6 +1,7 @@
 // GUSTO · camada OS v0.1.0-alpha · rotas /os-api, injeção da interface e WebSocket · by m3d.pro
 // A interface base (public/index.html) não é alterada: o servidor injeta a camada OS ao servir "/".
 import { montarContas } from "./contas.js";
+import { normalizarPerfil } from "../public/os/dieta.js";
 import { montarVideos } from "./videos.js";
 import fs from "fs";
 import path from "path";
@@ -92,6 +93,24 @@ export function montarOS(app, ctx) {
 
   // ---- cadastro aberto e entrada com Google, X, Apple ou Microsoft ----
   montarContas(app, { ...ctx, talvez });
+  // ---- perfil alimentar na conta (opcional, com consentimento específico; LGPD art. 11) ----
+  app.get("/os-api/perfil-alimentar", A, ah(async (req, res) => {
+    const r = one(await q("select dados, consentido_em from os_perfil_alimentar where user_id=$1", [req.u.id]));
+    res.json(r ? { ...r.dados, sincronizar: true, consentidoEm: r.consentido_em } : null);
+  }));
+  app.put("/os-api/perfil-alimentar", A, ah(async (req, res) => {
+    if (req.body?.consentimento !== true) throw new E(400, "É preciso consentir para guardar o perfil na conta");
+    const dados = normalizarPerfil(req.body);
+    await q(`insert into os_perfil_alimentar(user_id,dados) values($1,$2) on conflict(user_id) do update set dados=$2, atualizado=now()`, [req.u.id, dados]);
+    await au(ctx.pool, req.u.id, "perfil_alimentar.salvar", "user", req.u.id, { itens: dados.itens.length });
+    res.json({ ok: true, ...dados });
+  }));
+  app.delete("/os-api/perfil-alimentar", A, ah(async (req, res) => {
+    await q("delete from os_perfil_alimentar where user_id=$1", [req.u.id]);
+    await au(ctx.pool, req.u.id, "perfil_alimentar.apagar", "user", req.u.id);
+    res.json({ ok: true });
+  }));
+
   // ---- vídeos dos pratos (reels, stories, lives/tutoriais) ----
   montarVideos(app, { ...ctx, talvez, feat });
 

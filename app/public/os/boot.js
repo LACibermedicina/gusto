@@ -17,6 +17,7 @@ import { infograficos } from "./mods/infograficos.js";
 import { iniciarAvatar, alternarAvatar } from "./mods/avatar.js";
 import { instalarPonteLogin, garantirLocal } from "./ponte.js";
 import { montarAcesso, lerRetornoOAuth } from "./acesso.js";
+import { criarChip } from "./perfil.js";
 import { mostrarPortal, esconderPortal, abrirFicha } from "./portal.js";
 import { mostrarRadar, radarVisivel } from "./radar.js";
 import { iniciarDicas } from "./dicas.js";
@@ -125,6 +126,7 @@ function montarChrome() {
       <span class="os-pub-logo"></span>
       <span class="os-pub-esp"></span>
       <div class="os-pub-acesso"></div>
+      <span class="os-pub-perfil"></span>
       <span class="os-pub-idiomas"></span>
       <p class="os-pub-aviso" role="status" hidden></p>
     </div>
@@ -144,6 +146,8 @@ function montarChrome() {
   raiz.querySelector(".os-pub-logo").innerHTML = (logo ? logo.outerHTML : "") + `<b>Gusto</b><small>by m3d.pro</small>`;
   // Acesso no centro da barra: entrar (login da base + ponte para a API), criar conta e provedores externos.
   montarAcesso(raiz.querySelector(".os-pub-acesso"), { entrarComSenha, aoEntrar: entrouPeloServidor });
+  // Perfil alimentar: chip discreto ao lado das bandeiras (antes e depois do login).
+  raiz.querySelector(".os-pub-perfil").appendChild(criarChip());
   raiz.querySelector(".os-mb-radar").addEventListener("click", async e => {
     const b = e.currentTarget, sim = !radarVisivel();
     await mostrarRadar(sim, abrirFicha);
@@ -300,6 +304,8 @@ function atualizarPortao() {
   mostrarPortal(); // a mesa sempre mostra as fichas públicas; janelas ficam por cima
   const idiomas = document.querySelector(".os-idiomas"), dir = document.querySelector(".os-mb-dir"), pub = document.querySelector(".os-pub-idiomas");
   if (idiomas && dir && pub) { const alvo = logado ? dir : pub; if (idiomas.parentNode !== alvo) alvo.insertBefore(idiomas, alvo.firstChild); }
+  const pchip = document.querySelector(".os-perfil-chip"), ppub = document.querySelector(".os-pub-perfil");
+  if (pchip && dir && ppub) { const alvo = logado ? dir : ppub; if (pchip.parentNode !== alvo) alvo.insertBefore(pchip, alvo.firstChild); }
   if (logado) {
     moverControlesBase(); montarMenus(); decorarDock();
     if (!jaEntrou) {

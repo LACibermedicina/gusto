@@ -2,18 +2,49 @@
 import { api, h, on } from "./api.js";
 import { t } from "./i18n.js";
 import { mostrarStories, ligarVideos } from "./videos.js";
+import { compatibilidade, ordemNivel, perfilVazio } from "./dieta.js";
+import { perfilAtual, montarPainel, abrirPainel, rotuloChave } from "./perfil.js";
 import { renderFicha, ligarFicha, localizar, nivel } from "./infografico.js";
 import { iconeCozinha as ic } from "./icones-cozinha.js";
 import { cenaSVG } from "./cena.js";
 
 let raiz = null, cartoes = null;
 
+// ---- perfil alimentar: selo no card e aviso na ficha ----
+const compat = c => compatibilidade(perfilAtual(), c.dieta);
+function listaMotivos(motivos, niveis) {
+  const ks = [...new Set(motivos.filter(m => niveis.includes(m.nivel)).map(m => m.chave))];
+  return ks.map(rotuloChave).join(", ");
+}
+function seloDieta(c) {
+  if (perfilVazio(perfilAtual()) || !c.dieta) return "";
+  const r = compat(c);
+  if (r.nivel === "ok") return `<p class="pt-dieta pt-dieta-ok"><span aria-hidden="true">✓</span> ${t("pf.combina")}</p>`;
+  if (r.nivel === "atencao") return `<p class="pt-dieta pt-dieta-at"><span aria-hidden="true">!</span> ${t("pf.atencao")}: ${h(listaMotivos(r.motivos, ["atencao"]))}</p>`;
+  return `<p class="pt-dieta pt-dieta-no"><span aria-hidden="true">✕</span> ${t("pf.contem")}: ${h(listaMotivos(r.motivos, ["contem"]))}</p>`;
+}
+/** Aviso no topo da ficha: o que conflita com o perfil, os itens e dicas de adaptação. */
+function avisoFicha(caixa, d) {
+  if (perfilVazio(perfilAtual()) || !d.dieta) return;
+  const r = compat(d), alvo = caixa.querySelector(".fe-res") || caixa.querySelector(".fx, .ig");
+  if (!alvo) return;
+  const linhas = r.motivos.map(m => `<li class="fd-${m.nivel}"><b>${h(rotuloChave(m.chave))}</b>${m.itens?.length ? `: ${h(m.itens.slice(0, 4).join("; "))}` : ""}${m.nota ? ` <small>(${h(m.nota)})</small>` : ""}</li>`).join("");
+  const dicas = [...new Set(r.motivos.map(m => m.perfil.startsWith("alergia:") ? "alergia" : m.perfil))].map(k => t("pf.dica." + k)).filter(x => !x.startsWith("pf.dica."));
+  const box = document.createElement("section");
+  box.className = `fe-dieta fe-dieta-${r.nivel}`; box.setAttribute("aria-label", t("pf.titulo"));
+  box.innerHTML = `<p class="fe-dieta-tit"><span aria-hidden="true">${r.nivel === "ok" ? "✓" : r.nivel === "atencao" ? "!" : "✕"}</span> ${t(r.nivel === "ok" ? "pf.fichaOk" : r.nivel === "atencao" ? "pf.fichaAtencao" : "pf.fichaContem")}</p>
+    ${linhas ? `<ul>${linhas}</ul>` : ""}${dicas.length ? `<p class="fe-dieta-dica">${dicas.map(h).join(" ")}</p>` : ""}
+    <p class="fe-dieta-aviso">${t("pf.avisoCurto")} <button type="button" class="fe-dieta-mudar">${t("pf.mudar")}</button></p>`;
+  alvo.after(box);
+  box.querySelector(".fe-dieta-mudar").addEventListener("click", () => { document.querySelector(".ig-modal")?.remove(); abrirPainel(); });
+}
+
 function cartao(c, grande = false) {
   c = localizar(c);
   return `<article class="pt-card${grande ? " pt-hero" : ""}" tabindex="0" role="link" data-slug="${h(c.slug)}" aria-label="${h(t("pub.ver"))} ${h(c.titulo)}">
     <div class="pt-img">${cenaSVG(c.cena, `Ilustração: ${h(c.titulo)}`)}${c.tempo ? `<span class="pt-tempo">⏱ ${h(c.tempo)}</span>` : ""}</div>
     <div class="pt-faixa"><h3>${h(c.titulo.toUpperCase())}</h3><small>| ${h(t("ig.ficha"))}</small></div>
-    <div class="pt-txt"><p class="pt-cat">${h(c.categoria)}</p><p class="pt-res">${h(c.resumo)}</p>
+    <div class="pt-txt">${seloDieta(c)}<p class="pt-cat">${h(c.categoria)}</p><p class="pt-res">${h(c.resumo)}</p>
       ${grande && c.historia ? `<p class="pt-hist"><b>${t("pub.historia")}.</b> ${h(c.historia.split(". ").slice(0, 2).join(". ").replace(/\.?$/, "."))}</p>` : ""}
       <p class="pt-meta">${c.tempo ? `⏱ ${h(c.tempo)}` : ""}${c.nivel ? ` · ${h(nivel(c.nivel))}` : ""}${c.contextoAlvo ? ` · ${h(c.contextoAlvo)}` : ""}</p>
       <p class="pt-modos"><span>📖 ${t("pub.historia")}</span><span>🧾 ${t("pub.preparo")}</span><span>⚙ ${t("pub.avancados")}</span></p>
@@ -36,6 +67,7 @@ async function abrirFicha(slug) {
     const caixa = m.querySelector(".ig-modal-caixa");
     caixa.innerHTML = `<button class="ig-fechar" aria-label="${h(t("pub.fechar"))}">×</button>${renderFicha(d)}`;
     ligarFicha(caixa);
+    avisoFicha(caixa, d);
     ligarVideos(caixa, slug);
     m.querySelector(".ig-fechar").focus();
   } catch (e) { m.querySelector(".ig-modal-caixa p").textContent = e.message; }
@@ -47,7 +79,10 @@ export async function mostrarPortal() {
     raiz.id = "os-portal"; raiz.setAttribute("aria-label", "Fichas técnicas públicas");
     const main = document.getElementById("v");
     (main?.parentNode || document.body).insertBefore(raiz, main ? main.nextSibling : null);
+    montarPainel(raiz);
     raiz.addEventListener("click", e => { const c = e.target.closest(".pt-card"); if (c) abrirFicha(c.dataset.slug); });
+    raiz.addEventListener("change", e => { if (e.target.matches(".pt-so")) { soCombina = e.target.checked; desenharCartoes(cartoes); raiz.querySelector(".pt-so")?.focus(); } });
+    raiz.addEventListener("click", e => { if (e.target.closest(".pt-perfil-mudar")) abrirPainel(); });
     raiz.addEventListener("keydown", e => { const c = e.target.closest?.(".pt-card"); if (c && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); abrirFicha(c.dataset.slug); } });
   }
   raiz.hidden = false;
@@ -59,16 +94,33 @@ export async function mostrarPortal() {
   desenharCartoes(lista);
 }
 
+let soCombina = false, avisoPerfil = "";
 function desenharCartoes(lista) {
   cartoes = lista;
   if (!cartoes.length) { raiz.innerHTML = ""; return; }
-  const [hero, ...resto] = cartoes.some(c => c.destaque) ? [cartoes.find(c => c.destaque), ...cartoes.filter(c => !c.destaque)] : cartoes;
+  const ativo = !perfilVazio(perfilAtual());
+  // Com perfil: o que combina primeiro (ordem estável); o restante continua visível, a menos que se peça para ocultar.
+  let ordem = cartoes.map((c, i) => ({ c, i, n: ativo ? ordemNivel[compat(c).nivel] : 0 })).sort((a, b) => a.n - b.n || a.i - b.i).map(x => x.c);
+  const total = ordem.length, servem = ativo ? ordem.filter(c => compat(c).nivel !== "contem").length : total;
+  if (ativo && soCombina) ordem = ordem.filter(c => compat(c).nivel !== "contem");
+  const melhor = ordem[0] && (ativo ? compat(ordem[0]).nivel : "ok");
+  const hero = ordem.find(c => c.destaque && (!ativo || compat(c).nivel === melhor)) || ordem[0];
+  const resto = ordem.filter(c => c !== hero);
+  const barra = ativo ? `<div class="pt-perfil" role="region" aria-label="${h(t("pf.titulo"))}">
+      <span>${t("pf.resumo", { n: servem, total })}</span>
+      <label><input type="checkbox" class="pt-so"${soCombina ? " checked" : ""}> ${t("pf.soCombina")}</label>
+      <button type="button" class="pt-perfil-mudar">${t("pf.mudar")}</button>
+      <span class="pt-perfil-aviso" role="status">${h(avisoPerfil)}</span></div>` : `<span class="pt-perfil-aviso os-sr" role="status">${h(avisoPerfil)}</span>`;
+  avisoPerfil = "";
   raiz.innerHTML = `<header class="pt-cabeca"><span class="pt-selo">${t("pub.selo")}</span><h2>${t("pub.titulo")}</h2>
       <p>${t("pub.sub")}</p></header>
     <section class="pt-stories" hidden></section>
-    <div class="pt-grade">${cartao(hero, true)}${resto.map(c => cartao(c)).join("")}</div>`;
+    ${barra}
+    ${hero ? `<div class="pt-grade">${cartao(hero, true)}${resto.map(c => cartao(c)).join("")}</div>` : `<p class="pt-vazio">${t("pf.nenhuma")}</p>`}`;
   mostrarStories(raiz.querySelector(".pt-stories"));
 }
+on("perfil:mudou", () => { if (raiz && cartoes) desenharCartoes(cartoes); });
+on("perfil:aviso", m => { avisoPerfil = m; if (raiz && cartoes) desenharCartoes(cartoes); });
 
 // Troca de idioma: redesenha os cards e a ficha aberta.
 let fichaAberta = null;

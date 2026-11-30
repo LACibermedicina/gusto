@@ -1,5 +1,6 @@
 // GUSTO · rotas dos infográficos: portal público (antes do login) + geração por IA e publicação (admin) · by m3d.pro
 import rateLimit from "express-rate-limit";
+import { classificarDieta } from "../public/os/dieta.js";
 import { validarInfografico, validarSimples, slugificar } from "./infografico-esquema.js";
 import { SISTEMA_INFOGRAFICO, pedidoInfografico } from "./prompt-infografico.js";
 import { SEMENTE } from "./infograficos-semente.js";
@@ -26,7 +27,7 @@ export function montarInfograficos(app, { q, A, E, ah, au, one, P, can }) {
   const lim = rateLimit({ windowMs: 60e3, max: 120, standardHeaders: true, legacyHeaders: false });
   const cartao = r => ({ slug: r.slug, titulo: r.titulo, categoria: r.categoria, destaque: r.destaque, resumo: r.conteudo.resumo,
     tempo: r.conteudo.tempo, nivel: r.conteudo.nivel, contextoAlvo: r.conteudo.contextoAlvo, atualizado: r.atualizado_em, cena: r.conteudo.cena, historia: r.conteudo.historia, i18n: r.conteudo.i18n,
-    etapas: r.conteudo.fisicoQuimica.etapas.map(e => ({ titulo: e.titulo, icone: e.icone })), alerta: r.conteudo.fisicoQuimica.alerta.titulo, sensorial: r.conteudo.praca.sensorial.slice(0, 3), dica: r.conteudo.segredos.dicas[0] });
+    etapas: r.conteudo.fisicoQuimica.etapas.map(e => ({ titulo: e.titulo, icone: e.icone })), alerta: r.conteudo.fisicoQuimica.alerta.titulo, sensorial: r.conteudo.praca.sensorial.slice(0, 3), dica: r.conteudo.segredos.dicas[0], dieta: classificarDieta(r.conteudo) });
 
   // ---- público (sem login): só o que está publicado, sem dados de autoria ----
   app.get(P + "/publico/infograficos", lim, ah(async (req, res) => {
@@ -39,7 +40,7 @@ export function montarInfograficos(app, { q, A, E, ah, au, one, P, can }) {
     if (!r) throw new E(404, "Infográfico não encontrado");
     q("insert into infografico_visitas(slug,n) values($1,1) on conflict(slug,dia) do update set n=infografico_visitas.n+1", [r.slug]).catch(() => {});
     res.setHeader("Cache-Control", "no-store");
-    res.json({ slug: r.slug, ...r.conteudo });
+    res.json({ slug: r.slug, ...r.conteudo, dieta: classificarDieta(r.conteudo) });
   }));
 
   // ---- radar público: origem histórica, onde é feita, onde é consumida, popularidade ----
