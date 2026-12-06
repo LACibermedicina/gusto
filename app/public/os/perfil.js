@@ -3,7 +3,13 @@
 import { api, pref, emit, on, h } from "./api.js";
 import { t, aplicarEstatico } from "./i18n.js";
 import { sessao } from "./sessao.js";
-import { PERFIS, ALERGENOS, normalizarPerfil, perfilVazio } from "./dieta.js";
+import { ALERGENOS, normalizarPerfil, perfilVazio } from "./dieta.js";
+
+// Opções agrupadas para dar contexto: estilo de alimentação, restrições e saúde/objetivos.
+const GRUPOS_PF = [["estilo", ["tudo", "vegetariano", "vegano"]], ["restricoes", ["sem_lactose", "sem_gluten", "alergias"]], ["saude", ["fitness", "diabetico", "hipertenso"]]];
+// Prévia: o portal informa quantas receitas combinariam com um perfil ainda não aplicado.
+let previa = null, recalcular = () => {};
+export function definirPrevia(fn) { previa = fn; }
 
 const ICONE = { tudo: "🍽", vegetariano: "🥕", vegano: "🌱", fitness: "💪", diabetico: "🩸", hipertenso: "❤", sem_lactose: "🥛", sem_gluten: "🌾", alergias: "⚠" };
 let perfil = normalizarPerfil(pref.get("perfilAlimentar", null) || {});
@@ -63,14 +69,16 @@ function desenhar(primeiraVez) {
   painel.innerHTML = `<form class="pf-form">
     <h2 id="os-pf-t" tabindex="-1">${t(primeiraVez ? "pf.boasVindas" : "pf.titulo")}</h2>
     <p class="pf-sub">${t("pf.sub")}</p>
-    <fieldset class="pf-chips"><legend class="os-sr">${t("pf.titulo")}</legend>
-      ${PERFIS.map(k => `<label class="pf-chip"><input type="checkbox" name="perfil" value="${k}"${sel.has(k) ? " checked" : ""}${k === "alergias" ? ` aria-controls="os-pf-al" aria-expanded="${sel.has("alergias")}"` : ""}>
-        <span><i aria-hidden="true">${ICONE[k]}</i>${t("pf." + k)}</span></label>`).join("")}
-    </fieldset>
+    <div class="pf-grupos">${GRUPOS_PF.map(([g, ks]) => `<fieldset class="pf-grupo" aria-describedby="os-pf-gd-${g}"><legend>${t("pf.g." + g)}</legend>
+      <p class="pf-gd" id="os-pf-gd-${g}">${t("pf.gd." + g)}</p>
+      <div class="pf-chips">${ks.map(k => `<label class="pf-chip"><input type="checkbox" name="perfil" value="${k}"${sel.has(k) ? " checked" : ""}${k === "alergias" ? ` aria-controls="os-pf-al" aria-expanded="${sel.has("alergias")}"` : ""}>
+        <span><i aria-hidden="true">${ICONE[k]}</i>${t("pf." + k)}</span></label>`).join("")}</div>
+    </fieldset>`).join("")}</div>
     <fieldset class="pf-alergias" id="os-pf-al"${sel.has("alergias") ? "" : " hidden"}><legend>${t("pf.quaisAlergias")}</legend>
       ${ALERGENOS.map(a => `<label class="pf-chip pf-mini"><input type="checkbox" name="alergeno" value="${a}"${al.has(a) ? " checked" : ""}><span>${t("pf.al." + a)}</span></label>`).join("")}
     </fieldset>
     ${logado ? `<label class="pf-sync"><input type="checkbox" name="sync"${pref.get("perfilSincronizar", false) ? " checked" : ""}> <span>${t("pf.sync")}</span></label>` : `<p class="pf-local">${t("pf.local")}</p>`}
+    <p class="pf-previa" aria-live="polite" aria-atomic="true"></p>
     <p class="pf-aviso">${t("pf.aviso")}</p>
     <div class="pf-acoes"><button type="button" class="pf-pular">${t(primeiraVez ? "pf.verTodas" : "pf.fechar")}</button><button class="pf-aplicar">${t("pf.aplicar")}</button></div>
     <p class="pf-status" role="status" aria-live="polite"></p>
@@ -89,7 +97,18 @@ function desenhar(primeiraVez) {
     alergiasBox.hidden = !temAl; caixas.find(x => x.value === "alergias").setAttribute("aria-expanded", String(temAl));
     if (c.value === "alergias" && c.checked) alergiasBox.querySelector("input")?.focus();
     if (!caixas.some(x => x.checked)) marcar("tudo", true);
+    mostrarPrevia();
+  recalcular = mostrarPrevia;
   });
+  f.querySelector(".pf-alergias").addEventListener("change", () => mostrarPrevia());
+  // Prévia ao vivo: quantas receitas combinariam com as escolhas ainda não aplicadas.
+  function mostrarPrevia() {
+    const el = f.querySelector(".pf-previa"); if (!previa) { el.textContent = ""; return; }
+    const prov = normalizarPerfil({ itens: caixas.filter(x => x.checked).map(x => x.value), alergias: [...f.querySelectorAll("input[name=alergeno]:checked")].map(x => x.value) });
+    const r = previa(prov); if (!r?.total) { el.textContent = ""; return; }
+    el.textContent = perfilVazio(prov) ? t("pf.previaTodas", { total: r.total }) : t("pf.previa", { n: r.n, total: r.total });
+  }
+  mostrarPrevia();
   f.querySelector(".pf-pular").addEventListener("click", () => {
     if (primeiraVez) salvar({ itens: ["tudo"] });
     fecharPainel();
@@ -133,6 +152,7 @@ on("sessao:mudou", async s => {
     api("/os-api/perfil-alimentar", { metodo: "PUT", corpo: { ...perfil, consentimento: true } }).catch(() => {});
   }
 });
+on("portal:cartoes", () => { if (painel && !painel.hidden) recalcular(); });
 on("i18n:idioma", () => {
   atualizarChip();
   if (painel && !painel.hidden) { const focado = painel.contains(document.activeElement); desenhar(!perguntado()); if (focado) painel.querySelector("h2").focus({ preventScroll: true }); }

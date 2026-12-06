@@ -1,5 +1,15 @@
 # Manual do Cliente
 
+## Perfil alimentar
+Na primeira visita, antes de entrar, o Gusto pergunta **"Como você come?"**. As receitas continuam visíveis logo abaixo, e **Ver todas as receitas** pula a pergunta.
+- **Estilo de alimentação:** como de tudo, vegetariano ou vegano.
+- **Restrições e alergias:** sem lactose, sem glúten ou alergias (lista da ANVISA: leite, ovo, trigo, amendoim, castanhas, soja, peixe, crustáceos, moluscos e gergelim).
+- **Saúde e objetivos:** fitness, diabético ou hipertenso. Esses não escondem receitas: destacam sal, açúcar, carboidratos ou gordura, com dicas.
+
+Enquanto você marca, o painel mostra quantas receitas combinam. Depois de aplicar, cada receita ganha um selo (✓ combina, ! atenção, ✕ contém) e, na ficha, os ingredientes envolvidos aparecem marcados. Depois do login, o mesmo perfil vale nas **Cartas**, na lista de **Receitas** e nas suas dietas. Para mudar, use o **🥗** da barra.
+
+O perfil fica só no navegador. Para usá-lo em outros aparelhos, marque "Guardar na minha conta" (pede consentimento, porque pode ser dado de saúde). A marcação é automática, pelos ingredientes: confira rótulos, e ela não substitui nutricionista ou médico.
+
 ## Pedir
 1. Em **🏠 Início**, descreva o que deseja no **Assistente de receitas**. Ele procura entre as receitas existentes (as provadas vêm primeiro) e, se nada servir, propõe um **experimento**.
 2. Toque em **Solicitar preparo**. O pedido fica aberto para os preparadores.

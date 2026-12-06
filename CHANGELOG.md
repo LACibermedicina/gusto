@@ -6,6 +6,20 @@ Fluxo: toda mudança entra pela branch `teste` (https://gusto.m3d.pro/teste/) e 
 ## [Não lançado]
 Próxima iteração (sugestão, ver `docs/ARQUITETURA.md` §8): ligar a interface base à API (login único), testes de integração com PostGIS no CI, TURN em produção.
 
+## [0.11.0-alpha] — 2026-12-06
+### Adicionado
+- **Perfil alimentar dentro do app (depois do login).** O perfil escolhido na entrada agora também vale na interface base:
+  - as **dietas do cliente** são preenchidas sozinhas (vegano, vegetariano, sem glúten, sem lactose; diabético vira "low carb"; alergia a trigo ou leite vira sem glúten / sem lactose). As etiquetas marcadas à mão continuam, e só as que vieram do perfil são trocadas quando ele muda;
+  - **Cartas:** cada carta de receita ganha um selo ✓ / ! / ✕ no canto, e o motivo entra no nome lido pelo leitor de tela;
+  - **Receitas:** a lista mostra "Combina com seu perfil" ou "Contém: …", e o detalhe traz o quadro do perfil com os ingredientes envolvidos marcados.
+- **Painel de entrada com contexto.** As opções ficam em três grupos com explicação curta: *Estilo de alimentação* (como de tudo, vegetariano, vegano), *Restrições e alergias* (sem lactose, sem glúten, alergias) e *Saúde e objetivos* (fitness, diabético, hipertenso, que não escondem receitas). Cada grupo é um `fieldset` com legenda e descrição associada.
+- **Prévia ao vivo:** enquanto a pessoa marca as opções, o painel informa "Com essas escolhas, n de N receitas combinam", numa região `aria-live` discreta, antes de aplicar.
+- **Ingredientes marcados na ficha:** na apresentação e na mise en place, os ingredientes que conflitam com o perfil aparecem com ✕ (contém) ou ! (atenção) e o motivo em texto para leitor de tela.
+
+### Alterado
+- "massa" sozinha (macarrão, lasanha) passa a contar como glúten; "massa de tomate" não.
+- O título do painel recebe foco ao abrir (para o leitor de tela anunciar), mas sem o anel laranja, que parecia um campo de texto.
+
 ## [0.10.0-alpha] — 2026-11-29
 ### Adicionado
 - **Perfil alimentar na entrada do site.** Na primeira visita, um painel acima das receitas pergunta "Como você come?". As opções são: como de tudo, vegetariano, vegano, sem lactose, sem glúten, fitness, diabético, hipertenso e alergias (lista de alergênicos da ANVISA, RDC 26/2015).

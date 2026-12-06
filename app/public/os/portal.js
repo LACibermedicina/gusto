@@ -1,14 +1,16 @@
 // GUSTO · portal público (antes do login): fichas de receitas em estilo portal de notícias · by m3d.pro
-import { api, h, on } from "./api.js";
+import { api, h, on, emit } from "./api.js";
 import { t } from "./i18n.js";
 import { mostrarStories, ligarVideos } from "./videos.js";
-import { compatibilidade, ordemNivel, perfilVazio } from "./dieta.js";
-import { perfilAtual, montarPainel, abrirPainel, rotuloChave } from "./perfil.js";
+import { compatibilidade, ordemNivel, perfilVazio, itensPorNivel } from "./dieta.js";
+import { perfilAtual, montarPainel, abrirPainel, rotuloChave, definirPrevia } from "./perfil.js";
 import { renderFicha, ligarFicha, localizar, nivel } from "./infografico.js";
 import { iconeCozinha as ic } from "./icones-cozinha.js";
 import { cenaSVG } from "./cena.js";
 
 let raiz = null, cartoes = null;
+// Prévia do painel de perfil: quantas receitas não "contêm" nada que o perfil exclui.
+definirPrevia(p => cartoes?.length ? { n: cartoes.filter(c => !c.dieta || compatibilidade(p, c.dieta).nivel !== "contem").length, total: cartoes.length } : null);
 
 // ---- perfil alimentar: selo no card e aviso na ficha ----
 const compat = c => compatibilidade(perfilAtual(), c.dieta);
@@ -36,7 +38,27 @@ function avisoFicha(caixa, d) {
     ${linhas ? `<ul>${linhas}</ul>` : ""}${dicas.length ? `<p class="fe-dieta-dica">${dicas.map(h).join(" ")}</p>` : ""}
     <p class="fe-dieta-aviso">${t("pf.avisoCurto")} <button type="button" class="fe-dieta-mudar">${t("pf.mudar")}</button></p>`;
   alvo.after(box);
+  marcarIngredientes(caixa, d, r);
   box.querySelector(".fe-dieta-mudar").addEventListener("click", () => { document.querySelector(".ig-modal")?.remove(); abrirPainel(); });
+}
+
+/** Marca, na lista de ingredientes (chips da apresentação e mise en place), os que conflitam com o perfil. */
+function marcarIngredientes(caixa, d, r) {
+  const mapa = itensPorNivel(r), ings = d.simples?.ingredientes || [];
+  if (!mapa.size || !ings.length) return;
+  const chips = caixa.querySelectorAll(".fe-chip");
+  ings.forEach((ing, k) => {
+    const m = mapa.get(ing.item); if (!m || m.nivel === "bom") return;
+    const motivo = `${t(m.nivel === "contem" ? "pf.contem" : "pf.atencao")}: ${m.chaves.map(rotuloChave).join(", ")}`;
+    const marcar = el => {
+      if (!el || el.dataset.pf) return;
+      el.dataset.pf = m.nivel; el.classList.add("pf-ing", "pf-ing-" + m.nivel); el.title = motivo;
+      el.insertAdjacentHTML("afterbegin", `<i class="pf-ing-ic" aria-hidden="true">${m.nivel === "contem" ? "✕" : "!"}</i>`);
+      el.insertAdjacentHTML("beforeend", `<span class="os-sr"> (${h(motivo)})</span>`);
+    };
+    marcar(chips[k]);
+    marcar(caixa.querySelector(`.fx-ing input[data-k="${k}"]`)?.closest("label"));
+  });
 }
 
 function cartao(c, grande = false) {
@@ -118,6 +140,7 @@ function desenharCartoes(lista) {
     ${barra}
     ${hero ? `<div class="pt-grade">${cartao(hero, true)}${resto.map(c => cartao(c)).join("")}</div>` : `<p class="pt-vazio">${t("pf.nenhuma")}</p>`}`;
   mostrarStories(raiz.querySelector(".pt-stories"));
+  emit("portal:cartoes", cartoes.length);
 }
 on("perfil:mudou", () => { if (raiz && cartoes) desenharCartoes(cartoes); });
 on("perfil:aviso", m => { avisoPerfil = m; if (raiz && cartoes) desenharCartoes(cartoes); });

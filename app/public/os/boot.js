@@ -18,6 +18,7 @@ import { iniciarAvatar, alternarAvatar } from "./mods/avatar.js";
 import { instalarPonteLogin, garantirLocal } from "./ponte.js";
 import { montarAcesso, lerRetornoOAuth } from "./acesso.js";
 import { criarChip } from "./perfil.js";
+import { sincronizarDietas, decorarBase } from "./perfil-base.js";
 import { mostrarPortal, esconderPortal, abrirFicha } from "./portal.js";
 import { mostrarRadar, radarVisivel } from "./radar.js";
 import { iniciarDicas } from "./dicas.js";
@@ -310,6 +311,8 @@ function atualizarPortao() {
     moverControlesBase(); montarMenus(); decorarDock();
     if (!jaEntrou) {
       jaEntrou = true; iniciarAvatar(ctx); boasVindas();
+      // Perfil escolhido na entrada passa a valer no app (dietas do cliente e selos nas receitas).
+      if (sincronizarDietas()) setTimeout(() => { try { draw(); } catch { /* */ } }, 0); // eslint-disable-line no-undef
       if (pref.get("radarAtivo", false)) document.querySelector(".os-mb-radar")?.click();
     }
   } else if (jaEntrou) {
@@ -335,6 +338,7 @@ function envolverBase() {
     window.draw = Object.assign(function (...a) {
       const r = d.apply(this, a);
       atualizarPortao();
+      if (base.logada()) decorarBase();
       if (abrirNoProximoDraw && base.logada()) { abrirNoProximoDraw = false; abrirCozinha(); }
       return r;
     }, { __os: true });
@@ -366,7 +370,8 @@ async function iniciar() {
   else if (ret?.falha || ret?.entrou) avisoPublico(t("ac.falha." + (ret.falha || "erro")) || t("ac.falhou"));
 
   on("wm:mudou", decorarDock);
-  on("i18n:idioma", () => { marcarIdioma(idiomaAtual()); montarMenus(); decorarDock(); remontarTodas(["conta", "cozinha"]); });
+  on("perfil:mudou", () => { if (!base.logada()) return; sincronizarDietas(); try { draw(); } catch { /* */ } }); // eslint-disable-line no-undef
+  on("i18n:idioma", () => { marcarIdioma(idiomaAtual()); montarMenus(); decorarDock(); remontarTodas(["conta", "cozinha"]); if (base.logada()) { try { draw(); } catch { /* */ } } }); // eslint-disable-line no-undef
   on("i18n:status", s => {
     const el = document.querySelector(".os-trad");
     el.textContent = s === "traduzindo" ? t("idioma.traduzindo") : s === "semIA" ? "⚠" : "";

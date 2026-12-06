@@ -648,7 +648,8 @@ body.os-deslogado #os-portal { margin-top: 10px; }
 .os-perfil[hidden] { display: none; }
 .pf-form { padding: 18px 20px; border-radius: 16px; background: #fff; border: 1px solid rgba(120,80,40,.14); box-shadow: 0 10px 30px rgba(43,33,24,.08); }
 .pf-form h2 { margin: 0 0 4px; font: 800 20px var(--os-fonte); outline: none; }
-.pf-form h2:focus-visible { outline: 2px solid #e8590c; outline-offset: 4px; border-radius: 4px; }
+/* O título recebe foco por programa (para leitor de tela anunciar o painel); não é controle, então sem anel. */
+.pf-form h2:focus { outline: none; }
 .pf-sub { margin: 0 0 12px; font-size: 14px; color: #5a4a3a; }
 .pf-chips, .pf-alergias { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .pf-alergias { margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: #fff8f1; }
@@ -702,5 +703,23 @@ body.os-deslogado #os-portal { margin-top: 10px; }
   .pf-form { padding: 14px; } .pf-chip span { font-size: 13px; }
   .pf-acoes button { flex: 1; }
 }
+/* v0.11: opções agrupadas com contexto, prévia ao vivo, ingredientes marcados, selos na interface base */
+.pf-grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px; }
+.pf-grupo { margin: 0; padding: 10px 12px 12px; border: 0; border-radius: 12px; background: #fbf5ee; min-width: 0; }
+.pf-grupo legend { float: left; width: 100%; padding: 0; margin: 0 0 2px; font: 700 13px var(--os-fonte); color: #2b2118; }
+.pf-gd { clear: both; margin: 0 0 8px; font-size: 12px; line-height: 1.4; color: #6a5848; }
+.pf-grupo .pf-chip span { background: #fff; }
+.pf-previa { margin: 10px 0 0; font: 600 13px var(--os-fonte); color: #1e6b31; } .pf-previa:empty { display: none; }
+.pf-ing-ic { font-style: normal; font-weight: 800; margin-right: 4px; }
+.fe-chip.pf-ing-contem, .tag.pf-ing-contem { background: #fff0f0; border-color: rgba(201,42,42,.45); color: #a51d1d; }
+.fe-chip.pf-ing-atencao, .tag.pf-ing-atencao { background: #fff4e6; border-color: rgba(232,89,12,.45); color: #8a3c05; }
+.fx-ing label.pf-ing-contem { color: #a51d1d; } .fx-ing label.pf-ing-atencao { color: #8a3c05; }
+.os-pc-dieta { position: absolute; top: 6px; right: 26px; width: 16px; height: 16px; border-radius: 50%; font: 800 10px/16px var(--os-fonte); text-align: center; color: #fff; }
+.os-pc-ok { background: #2b8a3e; } .os-pc-atencao { background: #c2410c; } .os-pc-contem { background: #c92a2a; }
+.os-bd-dieta { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 600; }
+.os-bd-ok { background: #ebfbee; color: #1e6b31; } .os-bd-atencao { background: #fff4e6; color: #8a3c05; } .os-bd-contem { background: #fff0f0; color: #a51d1d; }
+.os-base-dieta { margin: 10px 0; }
+@media (max-width: 640px) { .pf-grupos { grid-template-columns: 1fr; } }
+@media (forced-colors: active) { .pf-ing-contem, .pf-ing-atencao, .os-bd-dieta, .os-pc-dieta { border: 1px solid CanvasText; } }
 @media (prefers-reduced-motion: reduce) { .pf-chip span { transition: none; } }
 @media (forced-colors: active) { .pf-chip input:checked + span { outline: 2px solid CanvasText; } }

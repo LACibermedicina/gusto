@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { classificarDieta, compatibilidade, normalizarPerfil, perfilVazio, PERFIS, ALERGENOS } from "../app/public/os/dieta.js";
+import { classificarDieta, compatibilidade, normalizarPerfil, perfilVazio, PERFIS, ALERGENOS, classificarLista, itensPorNivel, dietasBase, mesclarDietasBase } from "../app/public/os/dieta.js";
 import { SEMENTE } from "../app/os/infograficos-semente.js";
 
 const RAIZ = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -64,4 +64,38 @@ test("textos do perfil nos 5 idiomas", () => {
     const d = JSON.parse(fs.readFileSync(path.join(RAIZ, `app/public/os/i18n/${l}.json`), "utf8"));
     assert.deepEqual(ch.filter(k => !(k in d)), [], l);
   }
+});
+
+// ---- v0.11: interface base (r.ing), marcação de ingredientes e etiquetas de dieta ----
+test("massa (macarrão) conta como glúten, mas massa de tomate não", () => {
+  assert.deepEqual(classificarLista(["massa"]).contem.gluten, ["massa"]);
+  assert.equal(classificarLista(["massa de tomate"]).contem.gluten, undefined);
+});
+
+test("receitas da base: lasanha não serve para vegano; sopa de legumes serve", () => {
+  const p = { itens: ["vegano"] };
+  const lasanha = compatibilidade(p, classificarLista(["massa", "carne moída", "tomate", "queijo"]));
+  assert.equal(lasanha.nivel, "contem");
+  assert.ok(lasanha.motivos.some(m => m.chave === "carne"));
+  assert.equal(compatibilidade(p, classificarLista(["batata", "cenoura", "abobrinha", "cebola"])).nivel, "ok");
+});
+
+test("itensPorNivel: cada ingrediente fica com o nível mais grave e todas as chaves", () => {
+  const r = compatibilidade({ itens: ["vegano", "sem_lactose"] }, classificarLista(["queijo", "batata"]));
+  const m = itensPorNivel(r).get("queijo");
+  assert.equal(m.nivel, "contem");
+  assert.ok(m.chaves.includes("leite") && m.chaves.includes("lactose"));
+  assert.equal(itensPorNivel(r).has("batata"), false);
+});
+
+test("dietasBase: perfil vira etiquetas da interface base", () => {
+  assert.deepEqual(dietasBase({ itens: ["tudo"] }), []);
+  assert.deepEqual(dietasBase({ itens: ["vegano"] }), ["vegano", "vegetariano"]);
+  assert.deepEqual(dietasBase({ itens: ["diabetico", "alergias"], alergias: ["trigo", "leite"] }), ["sem-gluten", "sem lactose", "low carb"]);
+});
+
+test("mesclarDietasBase preserva escolhas manuais e troca só as do perfil", () => {
+  assert.deepEqual(mesclarDietasBase(["low carb", "vegano", "vegetariano"], ["vegano", "vegetariano"], ["sem-gluten"]), ["low carb", "sem-gluten"]);
+  assert.deepEqual(mesclarDietasBase([], [], ["vegetariano"]), ["vegetariano"]);
+  assert.deepEqual(mesclarDietasBase(["vegetariano"], [], ["vegetariano"]), ["vegetariano"]);
 });

@@ -21,7 +21,7 @@ const REGRAS = [
   { chave: "leite", re: R("leite", "manteiga", "creme de leite", "nata\\b", "queijo", "parmesao", "parmigiano", "grana padano", "pecorino", "mussarela", "mucarela", "ricota", "requeijao", "iogurte", "coalhada", "chantilly", "soro de leite", "whey", "ghee", "cream cheese", "mascarpone", "burrata", "gorgonzola", "gruyere", "emmental", "brie", "camembert", "beurrage"), nao: R("leite de (coco|amendoa|aveia|soja|castanha|arroz)", "manteiga de (amendoim|cacau|karite|garrafa vegetal)") },
   { chave: "lactose", re: R("leite", "manteiga", "creme de leite", "nata\\b", "queijo", "mussarela", "mucarela", "ricota", "requeijao", "iogurte", "coalhada", "chantilly", "soro de leite", "whey", "cream cheese", "mascarpone", "burrata", "brie", "camembert", "leite condensado", "beurrage"), nao: R("sem lactose", "zero lactose", "leite de (coco|amendoa|aveia|soja|castanha|arroz)", "manteiga de (amendoim|cacau|karite)", "clarificad", "ghee") },
   { chave: "lactose", talvez: true, nota: "teor de lactose muito baixo (queijo curado ou manteiga clarificada)", re: R("parmesao", "parmigiano", "grana padano", "pecorino", "gruyere", "emmental", "manteiga clarificad", "clarificad", "ghee") },
-  { chave: "gluten", re: R("trigo", "farinha", "semolina", "semola", "cevada", "centeio", "malte", "cuscuz marroquino", "bulgur", "pao\\b", "paes", "massa folhada", "massa fresca", "macarrao", "espaguete", "lasanha", "nhoque", "panko", "farinha de rosca", "cerveja", "seitan", "detrempe"),
+  { chave: "gluten", re: R("trigo", "farinha", "semolina", "semola", "cevada", "centeio", "malte", "cuscuz marroquino", "bulgur", "pao\\b", "paes", "massa folhada", "massa fresca", "massa(?! de (tomate|mandioca|pastel de arroz))\\b", "macarrao", "espaguete", "lasanha", "nhoque", "panko", "farinha de rosca", "cerveja", "seitan", "detrempe"),
     nao: R("farinha de (arroz|milho|mandioca|amendoa|coco|grao|castanha|banana|tapioca)", "sem gluten") },
   { chave: "gluten", talvez: true, nota: "pode conter trigo ou contaminação", re: R("aveia", "shoyu", "molho de soja", "molho ingles") },
   { chave: "amendoim", re: R("amendoim") },
@@ -113,3 +113,35 @@ export function compatibilidade(perfilBruto, dieta) {
 
 /** Peso para ordenar os cards: o que combina primeiro. */
 export const ordemNivel = { ok: 0, atencao: 1, contem: 2 };
+
+/** Classifica uma lista simples de ingredientes (receitas da interface base: r.ing). */
+export const classificarLista = ing => classificarDieta({ simples: { ingredientes: (ing || []).map(item => ({ item: String(item) })) } });
+
+/** Itens (texto do ingrediente) envolvidos em cada nível, para marcar a lista de ingredientes. */
+export function itensPorNivel(r) {
+  const mapa = new Map(), peso = { bom: 0, atencao: 1, contem: 2 };
+  for (const m of r?.motivos || []) for (const it of m.itens || []) {
+    const atual = mapa.get(it);
+    if (!atual || peso[m.nivel] > peso[atual.nivel]) mapa.set(it, { nivel: m.nivel, chaves: [m.chave] });
+    else if (atual.nivel === m.nivel && !atual.chaves.includes(m.chave)) atual.chaves.push(m.chave);
+  }
+  return mapa;
+}
+
+// Etiquetas de dieta da interface base (S.diet / r.d) equivalentes ao perfil escolhido na entrada.
+const PERFIL_PARA_BASE = { vegano: ["vegano", "vegetariano"], vegetariano: ["vegetariano"], sem_gluten: ["sem-gluten"], sem_lactose: ["sem lactose"], diabetico: ["low carb"] };
+const ALERGIA_PARA_BASE = { trigo: ["sem-gluten"], leite: ["sem lactose"] };
+export const ETIQUETAS_BASE = ["vegano", "vegetariano", "sem-gluten", "sem lactose", "low carb"];
+/** Perfil → etiquetas da base, sem repetição e na ordem da base. */
+export function dietasBase(perfilBruto) {
+  const p = normalizarPerfil(perfilBruto), s = new Set();
+  p.itens.forEach(k => (PERFIL_PARA_BASE[k] || []).forEach(x => s.add(x)));
+  p.alergias.forEach(a => (ALERGIA_PARA_BASE[a] || []).forEach(x => s.add(x)));
+  return ETIQUETAS_BASE.filter(x => s.has(x));
+}
+/** Junta as etiquetas escolhidas à mão na base com as do perfil, trocando só as que vieram do perfil antes. */
+export function mesclarDietasBase(atuais, antigasDoPerfil, novasDoPerfil) {
+  const fora = new Set(antigasDoPerfil || []);
+  const manuais = (atuais || []).filter(x => !fora.has(x));
+  return [...new Set([...manuais, ...(novasDoPerfil || [])])];
+}
